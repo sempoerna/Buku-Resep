@@ -137,6 +137,12 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
 .shop-group h3{margin:0 0 10px}
 .shop-det{color:var(--muted);font-size:.85rem;line-height:1.5;padding:6px 4px 12px 46px}
 .ing-hint{color:var(--muted);font-size:.9rem;margin:-4px 0 12px}
+.actions-compact{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.actions-compact .btn{padding:10px 8px;font-size:.88rem;text-align:center}
+.actions-compact #videoLink{grid-column:1 / -1}
+.actions-compact #cartBtn{grid-column:1 / -1}
+#cartFab{position:fixed;top:12px;right:12px;z-index:60;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);font-size:1.25rem;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.fab-count{position:absolute;top:-4px;right:-4px;background:var(--accent);color:#fff;font-size:.72rem;font-weight:700;min-width:20px;height:20px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 5px}
 </style>
 </head>
 <body>
@@ -181,7 +187,6 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
         <input id="searchInput" type="search" placeholder="Cari resep, bahan, atau kreator…" />
       </label>
       <button class="btn btn-ghost" id="favToggle" aria-pressed="false">♥ &nbsp;Favorit saja</button>
-      <button class="btn btn-ghost" id="shopBtn" type="button">🛒 Daftar Belanja</button>
     </div>
     <div class="chips" id="chipBar" role="group" aria-label="Filter kategori"></div>
     <p class="count" id="countText"></p>
@@ -219,11 +224,10 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
               <li><b>Caption TikTok</b> — nama &amp; konteks hidangan</li>
             </ul>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <div class="actions-compact">
             <a class="btn btn-primary" id="videoLink" href="#" target="_blank" rel="noopener">▶ Tonton Video Asli</a>
             <button class="btn btn-ghost" id="copyBtn">Salin Daftar Bahan</button>
             <button class="btn btn-ghost" id="favBtn">♥ Simpan Favorit</button>
-            <button class="btn btn-ghost" id="shopBtn2" type="button">🛒 Daftar Belanja</button>
             <button class="btn btn-ghost" id="cartBtn" type="button">🛒 Tambahkan ke Keranjang</button>
           </div>
         </div>
@@ -274,6 +278,7 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
   </main>
  </div><!-- /shopView -->
 </div>
+<button id="cartFab" type="button" aria-label="Buka Daftar Belanja">🛒<span id="cartFabCount" class="fab-count" hidden>0</span></button>
 <div class="toast" id="toast" role="status"></div>
 
 <script>
@@ -380,8 +385,7 @@ function render(){
     return true;
   });
   countText.textContent = "Menampilkan " + list.length + " dari " + RECIPES.length + " resep tersimpan";
-  var sb = document.getElementById('shopBtn');
-  if(sb){ var cnt = 0; for(var ci2=0;ci2<RECIPES.length;ci2++){ if(shopSelected(RECIPES[ci2])) cnt++; } sb.textContent = '🛒 Daftar Belanja' + (cnt ? ' (' + cnt + ')' : ''); }
+  updateCartFab();
   document.getElementById('statCount').textContent = RECIPES.length + " resep";
   if(!list.length){
     grid.innerHTML = '<div class="empty"><h3>Belum ada resep yang cocok</h3><p>Coba kata kunci atau filter lain — atau kirim link TikTok baru ke @MuseBen_bot di Telegram, nanti resepnya muncul di sini.</p></div>';
@@ -459,6 +463,7 @@ function showDetail(id, push){
   if(push !== false && location.hash !== detailHash(id)){
     try{ history.pushState({view:'detail', id:id}, '', detailHash(id)); }catch(e){ location.hash = 'resep/' + id; }
   }
+  updateCartFab();
 }
 function showList(push){
   detailView.hidden = true;
@@ -470,6 +475,7 @@ function showList(push){
     try{ history.pushState({view:'list'}, '', '#koleksi'); }catch(e){}
   }
   window.scrollTo(0, savedScroll || 0);
+  updateCartFab();
 }
 function openDetail(id){ showDetail(id, true); }
 function closeDetail(){
@@ -531,6 +537,16 @@ function updateCartBtn(){
   var b = document.getElementById('cartBtn');
   if(b && currentId){ b.textContent = cartSel[currentId] ? '✓ Sudah di Keranjang' : '🛒 Tambahkan ke Keranjang'; }
 }
+function updateCartFab(){
+  var fab = document.getElementById('cartFab');
+  if(!fab) return;
+  var cnt = 0;
+  for(var i=0;i<RECIPES.length;i++){ if(cartSel[RECIPES[i].id]) cnt++; }
+  var badge = document.getElementById('cartFabCount');
+  if(badge){ badge.textContent = cnt; badge.hidden = cnt === 0; }
+  var sv = document.getElementById('shopView');
+  fab.style.display = (sv && !sv.hidden) ? 'none' : 'flex';
+}
 function renderShop(){
   var bar = document.getElementById('shopPickBar');
   bar.innerHTML = RECIPES.map(function(r){
@@ -583,6 +599,7 @@ function showShop(push){
   document.title = 'Daftar Belanja — Buku Resep Kita';
   window.scrollTo(0,0);
   if(push !== false && location.hash !== '#belanja'){ try{ history.pushState({view:'shop'}, '', '#belanja'); }catch(e){ location.hash = 'belanja'; } }
+  updateCartFab();
 }
 function closeShop(){
   if(location.hash === '#belanja' && history.length > 1){
@@ -590,8 +607,7 @@ function closeShop(){
     setTimeout(function(){ if(!shopView.hidden){ showList(false); } }, 350);
   } else { showList(true); }
 }
-document.getElementById('shopBtn').addEventListener('click', function(){ showShop(true); });
-document.getElementById('shopBtn2').addEventListener('click', function(){ showShop(true); });
+document.getElementById('cartFab').addEventListener('click', function(){ showShop(true); });
 document.getElementById('shopBackBtn').addEventListener('click', closeShop);
 document.getElementById('cartBtn').addEventListener('click', function(){
   if(!currentId) return;
