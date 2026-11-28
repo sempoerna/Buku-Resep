@@ -135,6 +135,7 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
 .shop-note{color:var(--muted);font-size:.92rem;line-height:1.55}
 .shop-group{margin-top:24px}
 .shop-group h3{margin:0 0 10px}
+.shop-det{color:var(--muted);font-size:.85rem;line-height:1.5;padding:6px 4px 12px 46px}
 .ing-hint{color:var(--muted);font-size:.9rem;margin:-4px 0 12px}
 </style>
 </head>
@@ -229,7 +230,7 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
       <div class="detail-cols">
         <div class="col">
           <h3>Bahan — ketuk yang sudah ada di rumah</h3>
-          <p class="ing-hint">Bahan yang dicentang dianggap sudah ada — centangnya tersimpan otomatis di HP ini dan bahan itu tidak masuk ke Daftar Belanja.</p>
+          <p class="ing-hint">Bahan yang dicentang dianggap sudah ada — tersimpan otomatis, berlaku juga di resep lain yang memakai bahan yang sama, dan tidak masuk ke Daftar Belanja.</p>
           <ul class="ing-list" id="ingList"></ul>
           <h3 style="margin-top:22px">Alat</h3>
           <ul class="tools-list" id="toolsList"></ul>
@@ -255,7 +256,7 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
     <section class="detail" aria-live="polite">
       <div style="padding:22px 22px 6px">
         <h2 style="margin:0 0 8px">🛒 Daftar Belanja</h2>
-        <p class="shop-note" style="margin:0">Pilih resep yang mau dimasak — bahannya yang belum ada di rumah terkumpul di sini jadi satu daftar. Centang yang sudah dibeli; semua centang tersimpan otomatis di HP ini dan tidak hilang walau pindah halaman atau menutup browser.</p>
+        <p class="shop-note" style="margin:0">Pilih resep yang mau dimasak — bahannya yang belum ada di rumah terkumpul di sini jadi satu daftar, dan bahan yang sama di beberapa resep (mis. bawang) digabung jadi satu baris. Centang yang sudah dibeli; semua centang tersimpan otomatis di HP ini dan tidak hilang walau pindah halaman atau menutup browser.</p>
       </div>
       <div style="padding:14px 22px 0">
         <div class="chips" id="shopPickBar" role="group" aria-label="Pilih resep"></div>
@@ -287,8 +288,25 @@ var savedScroll = 0;
 
 function loadJSON(k, d){ try{ var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }
 function saveJSON(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
-var haveMap = loadJSON('brk_have_v1', {});
-var boughtMap = loadJSON('brk_bought_v1', {});
+function baseIng(t){
+  var s = String(t == null ? "" : t).toLowerCase().split(',')[0];
+  s = s.replace(/\([^)]*\)/g, ' ');
+  s = s.replace(/[±~]/g, ' ');
+  s = s.replace(/\b\d+(?:[.,]\d+)?\b/g, ' ');
+  s = s.replace(/\b(kg|gram|gr|g|ml|liter|l|butir|siung|buah|bungkus|sdm|sdt|sendok|lembar|batang|ruas|ikat|pack|pcs|ekor|potong|cm|secukupnya)\b/g, ' ');
+  s = s.replace(/\s+/g, ' ').trim();
+  return s || String(t == null ? "" : t).toLowerCase();
+}
+function capName(x){ return x ? x.charAt(0).toUpperCase() + x.slice(1) : x; }
+var haveMap = loadJSON('brk_have_v2', null);
+var boughtMap = loadJSON('brk_bought_v2', null);
+if(!haveMap || !boughtMap){
+  var h1 = loadJSON('brk_have_v1', {}), b1 = loadJSON('brk_bought_v1', {});
+  haveMap = haveMap || {}; boughtMap = boughtMap || {};
+  Object.keys(h1).forEach(function(rid){ var m = h1[rid] || {}; Object.keys(m).forEach(function(t){ haveMap[baseIng(t)] = true; }); });
+  Object.keys(b1).forEach(function(rid){ var m = b1[rid] || {}; Object.keys(m).forEach(function(t){ boughtMap[baseIng(t)] = true; }); });
+  saveJSON('brk_have_v2', haveMap); saveJSON('brk_bought_v2', boughtMap);
+}
 state.favs = loadJSON('brk_favs_v1', {});
 
 function esc(s){
@@ -382,19 +400,17 @@ function renderDetail(r){
   document.title = r.title + ' — Buku Resep Kita';
 
   var ingList = document.getElementById('ingList');
-  var have = haveMap[r.id] || {};
   ingList.innerHTML = r.ingredients.map(function(t){
-    return '<li class="'+(have[t] ? 'done' : '')+'"><button type="button" data-ing="'+esc(t)+'">'+esc(t)+'</button></li>';
+    return '<li class="'+(haveMap[baseIng(t)] ? 'done' : '')+'"><button type="button" data-ing="'+esc(t)+'">'+esc(t)+'</button></li>';
   }).join('');
   var ingBtns = ingList.querySelectorAll('button');
   for(var j=0;j<ingBtns.length;j++){
     ingBtns[j].addEventListener('click', function(){
-      var t = this.getAttribute('data-ing');
-      var li = this.parentElement;
-      li.classList.toggle('done');
-      if(!haveMap[currentId]) haveMap[currentId] = {};
-      if(li.classList.contains('done')){ haveMap[currentId][t] = true; } else { delete haveMap[currentId][t]; }
-      saveJSON('brk_have_v1', haveMap);
+      var key = baseIng(this.getAttribute('data-ing'));
+      if(haveMap[key]){ delete haveMap[key]; } else { haveMap[key] = true; }
+      saveJSON('brk_have_v2', haveMap);
+      renderDetail(r);
+      showToast(haveMap[key] ? 'Ditandai sudah ada — berlaku di semua resep berbahan ini' : 'Centang dibuka lagi di semua resep');
     });
   }
   document.getElementById('toolsList').innerHTML = (r.tools || []).map(function(t){
@@ -500,33 +516,34 @@ function renderShop(){
       renderShop();
     });
   }
-  var html = '', any = false;
+  var groups = {}, order = [], any = false;
   for(var j=0;j<RECIPES.length;j++){
     var r = RECIPES[j];
     if(!shopSelected(r)) continue;
     any = true;
-    var have = haveMap[r.id] || {};
-    var bought = boughtMap[r.id] || {};
-    var items = [];
-    for(var m=0;m<r.ingredients.length;m++){ if(!have[r.ingredients[m]]) items.push(r.ingredients[m]); }
-    html += '<div class="shop-group"><h3>'+esc(r.title)+'</h3>';
-    if(!items.length){ html += '<p class="shop-note">Semua bahannya sudah ada di rumah 🎉</p>'; }
-    else {
-      html += '<ul class="ing-list">' + items.map(function(t){
-        return '<li class="'+(bought[t] ? 'done' : '')+'"><button type="button" data-buy="'+esc(t)+'" data-rid="'+esc(r.id)+'">'+esc(t)+'</button></li>';
-      }).join('') + '</ul>';
+    for(var m=0;m<r.ingredients.length;m++){
+      var t = r.ingredients[m], key = baseIng(t);
+      if(haveMap[key]) continue;
+      if(!groups[key]){ groups[key] = []; order.push(key); }
+      groups[key].push(r.title + ': ' + t);
     }
-    html += '</div>';
+  }
+  var html = '';
+  if(any && order.length){
+    html = '<ul class="ing-list" style="margin-top:20px">' + order.map(function(key){
+      return '<li class="'+(boughtMap[key] ? 'done' : '')+'"><button type="button" data-buy="'+esc(key)+'"><span>'+esc(capName(key))+'</span></button><div class="shop-det">'+groups[key].map(esc).join('<br>')+'</div></li>';
+    }).join('') + '</ul>';
+  } else if(any){
+    html = '<p class="shop-note" style="margin-top:20px">Semua bahan untuk resep terpilih sudah ada di rumah 🎉</p>';
   }
   document.getElementById('shopList').innerHTML = any ? html : '<div class="empty"><h3>Belum ada resep dipilih</h3><p>Ketuk nama resep di atas untuk memasukkannya ke daftar belanja.</p></div>';
   var btns = document.querySelectorAll('#shopList [data-buy]');
   for(var n=0;n<btns.length;n++){
     btns[n].addEventListener('click', function(){
-      var rid = this.getAttribute('data-rid'), t = this.getAttribute('data-buy');
+      var key = this.getAttribute('data-buy');
       var li = this.parentElement; li.classList.toggle('done');
-      if(!boughtMap[rid]) boughtMap[rid] = {};
-      if(li.classList.contains('done')){ boughtMap[rid][t] = true; } else { delete boughtMap[rid][t]; }
-      saveJSON('brk_bought_v1', boughtMap);
+      if(li.classList.contains('done')){ boughtMap[key] = true; } else { delete boughtMap[key]; }
+      saveJSON('brk_bought_v2', boughtMap);
     });
   }
 }
@@ -548,22 +565,25 @@ document.getElementById('shopBtn').addEventListener('click', function(){ showSho
 document.getElementById('shopBtn2').addEventListener('click', function(){ showShop(true); });
 document.getElementById('shopBackBtn').addEventListener('click', closeShop);
 document.getElementById('shopCopyBtn').addEventListener('click', function(){
-  var parts = [];
+  var groups = {}, order = [];
   for(var j=0;j<RECIPES.length;j++){
     var r = RECIPES[j];
     if(!shopSelected(r)) continue;
-    var have = haveMap[r.id] || {}, bought = boughtMap[r.id] || {};
-    var items = [];
-    for(var m=0;m<r.ingredients.length;m++){ var t = r.ingredients[m]; if(!have[t] && !bought[t]) items.push(t); }
-    if(items.length) parts.push(r.title + ':\n- ' + items.join('\n- '));
+    for(var m=0;m<r.ingredients.length;m++){
+      var t = r.ingredients[m], key = baseIng(t);
+      if(haveMap[key] || boughtMap[key]) continue;
+      if(!groups[key]){ groups[key] = []; order.push(key); }
+      groups[key].push(t + ' (' + r.title + ')');
+    }
   }
-  var text = 'Daftar Belanja:\n\n' + (parts.length ? parts.join('\n\n') : '(semua sudah lengkap)');
+  var lines = order.map(function(key){ return '- ' + capName(key) + ': ' + groups[key].join('; '); });
+  var text = 'Daftar Belanja:\n\n' + (lines.length ? lines.join('\n') : '(semua sudah lengkap)');
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(text).then(function(){ showToast('Daftar belanja tersalin — siap ditempel ke WhatsApp/catatan'); }, function(){ showToast('Tidak bisa menyalin otomatis di browser ini'); });
   } else { showToast('Tidak bisa menyalin otomatis di browser ini'); }
 });
 document.getElementById('shopResetBtn').addEventListener('click', function(){
-  boughtMap = {}; saveJSON('brk_bought_v1', boughtMap); renderShop();
+  boughtMap = {}; saveJSON('brk_bought_v2', boughtMap); renderShop();
   showToast('Centang belanja direset — centang "sudah ada" di tiap resep tetap tersimpan');
 });
 
