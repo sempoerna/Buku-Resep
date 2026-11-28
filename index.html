@@ -224,6 +224,7 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
             <button class="btn btn-ghost" id="copyBtn">Salin Daftar Bahan</button>
             <button class="btn btn-ghost" id="favBtn">♥ Simpan Favorit</button>
             <button class="btn btn-ghost" id="shopBtn2" type="button">🛒 Daftar Belanja</button>
+            <button class="btn btn-ghost" id="cartBtn" type="button">🛒 Tambahkan ke Keranjang</button>
           </div>
         </div>
       </div>
@@ -256,14 +257,17 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
     <section class="detail" aria-live="polite">
       <div style="padding:22px 22px 6px">
         <h2 style="margin:0 0 8px">🛒 Daftar Belanja</h2>
-        <p class="shop-note" style="margin:0">Pilih resep yang mau dimasak — bahannya yang belum ada di rumah terkumpul di sini jadi satu daftar, dan bahan yang sama di beberapa resep (mis. bawang) digabung jadi satu baris. Centang yang sudah dibeli; semua centang tersimpan otomatis di HP ini dan tidak hilang walau pindah halaman atau menutup browser.</p>
+        <p class="shop-note" style="margin:0">Menu yang dimasukkan ke keranjang — dari tombol Tambahkan ke Keranjang di tiap resep — terkumpul di sini. Bahannya yang belum ada di rumah jadi satu daftar, dan bahan yang sama di beberapa resep (mis. bawang) digabung jadi satu baris. Centang yang sudah dibeli; semua centang tersimpan otomatis di HP ini dan tidak hilang walau pindah halaman atau menutup browser.</p>
       </div>
       <div style="padding:14px 22px 0">
+        <h3 style="margin:18px 0 6px">Menu di keranjang</h3>
+        <p class="shop-note" style="margin:0 0 10px">Ketuk nama menu untuk menambah atau mengeluarkannya dari keranjang.</p>
         <div class="chips" id="shopPickBar" role="group" aria-label="Pilih resep"></div>
         <div id="shopList"></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 24px">
           <button class="btn btn-primary" id="shopCopyBtn" type="button">Salin Daftar Belanja</button>
           <button class="btn btn-ghost" id="shopResetBtn" type="button">Reset Centang Belanja</button>
+          <button class="btn btn-ghost" id="shopClearBtn" type="button">🗑 Kosongkan Keranjang</button>
         </div>
       </div>
     </section>
@@ -376,6 +380,8 @@ function render(){
     return true;
   });
   countText.textContent = "Menampilkan " + list.length + " dari " + RECIPES.length + " resep tersimpan";
+  var sb = document.getElementById('shopBtn');
+  if(sb){ var cnt = 0; for(var ci2=0;ci2<RECIPES.length;ci2++){ if(shopSelected(RECIPES[ci2])) cnt++; } sb.textContent = '🛒 Daftar Belanja' + (cnt ? ' (' + cnt + ')' : ''); }
   document.getElementById('statCount').textContent = RECIPES.length + " resep";
   if(!list.length){
     grid.innerHTML = '<div class="empty"><h3>Belum ada resep yang cocok</h3><p>Coba kata kunci atau filter lain — atau kirim link TikTok baru ke @MuseBen_bot di Telegram, nanti resepnya muncul di sini.</p></div>';
@@ -385,7 +391,7 @@ function render(){
     var fav = state.favs[r.id] ? ' ♥' : '';
     return '<button class="card" data-open="'+esc(r.id)+'" aria-label="Buka resep '+esc(r.title)+'">'
       + '<img src="'+esc(r.img)+'" alt="'+esc(r.title)+'" loading="lazy" />'
-      + '<span class="card-body"><span class="card-tags">'+tagsHTML(r)+'</span>'
+      + '<span class="card-body"><span class="card-tags">'+tagsHTML(r)+(shopSelected(r) ? '<span class="tag">🛒 Di Keranjang</span>' : '')+'</span>'
       + '<h3>'+esc(r.title)+fav+'</h3><p>'+esc(r.desc)+'</p>'
       + '<span class="meta"><span>⏱ '+esc(r.time)+'</span><span>🍽 '+esc(r.servings)+'</span><span>'+esc(r.creator)+'</span></span>'
       + '<span class="open">Buka resep lengkap →</span></span></button>';
@@ -433,6 +439,7 @@ function renderDetail(r){
     return '<li><span class="step-n">'+(idx+1)+'</span><p>'+esc(fracFmt(s))+'</p></li>';
   }).join('');
   document.getElementById('favBtn').textContent = state.favs[r.id] ? '♥ Favorit Tersimpan' : '♥ Simpan Favorit';
+  updateCartBtn();
 }
 
 function detailHash(id){ return '#resep/' + id; }
@@ -512,8 +519,18 @@ document.getElementById('backBtn').addEventListener('click', closeDetail);
 
 /* ---------- Daftar Belanja ---------- */
 var shopView = document.getElementById('shopView');
-var shopSel = loadJSON('brk_shopsel_v1', null);
-function shopSelected(r){ return !shopSel || !!shopSel[r.id]; }
+var cartSel = loadJSON('brk_cart_v1', null);
+if(!cartSel){
+  var oldSel = loadJSON('brk_shopsel_v1', null);
+  cartSel = {};
+  for(var ci=0;ci<RECIPES.length;ci++){ cartSel[RECIPES[ci].id] = oldSel ? !!oldSel[RECIPES[ci].id] : true; }
+  saveJSON('brk_cart_v1', cartSel);
+}
+function shopSelected(r){ return !!cartSel[r.id]; }
+function updateCartBtn(){
+  var b = document.getElementById('cartBtn');
+  if(b && currentId){ b.textContent = cartSel[currentId] ? '✓ Sudah di Keranjang' : '🛒 Tambahkan ke Keranjang'; }
+}
 function renderShop(){
   var bar = document.getElementById('shopPickBar');
   bar.innerHTML = RECIPES.map(function(r){
@@ -523,10 +540,9 @@ function renderShop(){
   for(var i=0;i<picks.length;i++){
     picks[i].addEventListener('click', function(){
       var id = this.getAttribute('data-pick');
-      if(!shopSel){ shopSel = {}; for(var k=0;k<RECIPES.length;k++) shopSel[RECIPES[k].id] = true; }
-      shopSel[id] = !shopSel[id];
-      saveJSON('brk_shopsel_v1', shopSel);
-      renderShop();
+      cartSel[id] = !cartSel[id];
+      saveJSON('brk_cart_v1', cartSel);
+      renderShop(); render();
     });
   }
   var groups = {}, order = [], any = false;
@@ -549,7 +565,7 @@ function renderShop(){
   } else if(any){
     html = '<p class="shop-note" style="margin-top:20px">Semua bahan untuk resep terpilih sudah ada di rumah 🎉</p>';
   }
-  document.getElementById('shopList').innerHTML = any ? html : '<div class="empty"><h3>Belum ada resep dipilih</h3><p>Ketuk nama resep di atas untuk memasukkannya ke daftar belanja.</p></div>';
+  document.getElementById('shopList').innerHTML = any ? html : '<div class="empty"><h3>Keranjang masih kosong</h3><p>Ketuk nama menu di atas untuk menambah, atau buka resepnya lalu ketuk Tambahkan ke Keranjang.</p></div>';
   var btns = document.querySelectorAll('#shopList [data-buy]');
   for(var n=0;n<btns.length;n++){
     btns[n].addEventListener('click', function(){
@@ -577,6 +593,20 @@ function closeShop(){
 document.getElementById('shopBtn').addEventListener('click', function(){ showShop(true); });
 document.getElementById('shopBtn2').addEventListener('click', function(){ showShop(true); });
 document.getElementById('shopBackBtn').addEventListener('click', closeShop);
+document.getElementById('cartBtn').addEventListener('click', function(){
+  if(!currentId) return;
+  cartSel[currentId] = !cartSel[currentId];
+  saveJSON('brk_cart_v1', cartSel);
+  updateCartBtn(); render();
+  showToast(cartSel[currentId] ? 'Masuk keranjang belanja 🛒' : 'Dikeluarkan dari keranjang belanja');
+});
+document.getElementById('shopClearBtn').addEventListener('click', function(){
+  for(var k in cartSel) cartSel[k] = false;
+  saveJSON('brk_cart_v1', cartSel);
+  boughtMap = {}; saveJSON('brk_bought_v2', boughtMap);
+  renderShop(); render();
+  showToast('Keranjang dikosongkan — semua menu dan centang belanja dibersihkan');
+});
 document.getElementById('shopCopyBtn').addEventListener('click', function(){
   var groups = {}, order = [];
   for(var j=0;j<RECIPES.length;j++){
