@@ -92,9 +92,6 @@ h1 em{color:var(--accent);font-style:italic}
 .detail-intro{padding:28px}
 .detail-intro h2{font-family:"DM Serif Display",serif;font-weight:400;font-size:2.2rem;line-height:1;margin:10px 0 10px}
 .detail-intro p{color:var(--muted)}
-.source-box{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:14px;margin:16px 0}
-.source-box b{font-size:.9rem}
-.source-box ul{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:.92rem}
 .detail-cols{display:grid;grid-template-columns:.9fr 1.1fr;gap:0;border-top:1px solid var(--line)}
 .col{padding:24px 28px}
 .col + .col{border-left:1px solid var(--line)}
@@ -143,6 +140,13 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
 .actions-compact #cartBtn{grid-column:1 / -1}
 #cartFab{position:fixed;top:12px;right:12px;z-index:60;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--surface);box-shadow:var(--shadow);font-size:1.25rem;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
 .fab-count{position:absolute;top:-4px;right:-4px;background:var(--accent);color:#fff;font-size:.72rem;font-weight:700;min-width:20px;height:20px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 5px}
+.cart-pick{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;overflow:hidden;max-height:264px;overflow-y:auto}
+.pick-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:var(--bg);border:0;border-bottom:1px solid var(--line);padding:11px 14px;color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.pick-row:last-child{border-bottom:0}
+.pick-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.95rem}
+.pick-check{flex:0 0 22px;width:22px;height:22px;border-radius:50%;border:2px solid var(--accent);display:flex;align-items:center;justify-content:center;font-size:.8rem;color:#fff}
+.pick-row[aria-pressed="true"] .pick-check{background:var(--accent)}
+.pick-row[aria-pressed="false"]{opacity:.55}
 </style>
 </head>
 <body>
@@ -216,14 +220,6 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
           <h2 id="detailTitle"></h2>
           <p id="detailDesc"></p>
           <div class="meta" id="detailMeta"></div>
-          <div class="source-box">
-            <b>Resep ini disusun dari 3 sumber di video:</b>
-            <ul>
-              <li><b>Suara kreator</b> — urutan &amp; cara masak</li>
-              <li><b>Teks di layar</b> — takaran pasti, mis. telur 2 butir</li>
-              <li><b>Caption TikTok</b> — nama &amp; konteks hidangan</li>
-            </ul>
-          </div>
           <div class="actions-compact">
             <a class="btn btn-primary" id="videoLink" href="#" target="_blank" rel="noopener">▶ Tonton Video Asli</a>
             <button class="btn btn-ghost" id="copyBtn">Salin Daftar Bahan</button>
@@ -261,12 +257,11 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
     <section class="detail" aria-live="polite">
       <div style="padding:22px 22px 6px">
         <h2 style="margin:0 0 8px">🛒 Daftar Belanja</h2>
-        <p class="shop-note" style="margin:0">Menu yang dimasukkan ke keranjang — dari tombol Tambahkan ke Keranjang di tiap resep — terkumpul di sini. Bahannya yang belum ada di rumah jadi satu daftar, dan bahan yang sama di beberapa resep (mis. bawang) digabung jadi satu baris. Centang yang sudah dibeli; semua centang tersimpan otomatis di HP ini dan tidak hilang walau pindah halaman atau menutup browser.</p>
       </div>
       <div style="padding:14px 22px 0">
         <h3 style="margin:18px 0 6px">Menu di keranjang</h3>
         <p class="shop-note" style="margin:0 0 10px">Ketuk nama menu untuk menambah atau mengeluarkannya dari keranjang.</p>
-        <div class="chips" id="shopPickBar" role="group" aria-label="Pilih resep"></div>
+        <div class="cart-pick" id="shopPickBar" role="group" aria-label="Pilih resep"></div>
         <div id="shopList"></div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;margin:20px 0 24px">
           <button class="btn btn-primary" id="shopCopyBtn" type="button">Salin Daftar Belanja</button>
@@ -304,7 +299,7 @@ function baseIng(t){
   s = s.replace(/\d+\s*\/\s*\d+/g, ' ');
   s = s.replace(/\//g, ' ');
   s = s.replace(/\b\d+(?:[.,]\d+)?\b/g, ' ');
-  s = s.replace(/\b(kg|gram|gr|g|ml|liter|l|butir|siung|buah|bungkus|sdm|sdt|sendok|lembar|batang|ruas|ikat|pack|pcs|ekor|potong|cm|secukupnya)\b/g, ' ');
+  s = s.replace(/\b(kg|kilo|gram|gr|g|ml|liter|l|butir|siung|buah|bungkus|sdm|sdt|sendok|lembar|batang|ruas|ikat|pack|pcs|ekor|potong|cm|secukupnya|sekitar)\b/g, ' ');
   s = s.replace(/\s+/g, ' ').trim();
   return s || String(t == null ? "" : t).toLowerCase();
 }
@@ -549,8 +544,10 @@ function updateCartFab(){
 }
 function renderShop(){
   var bar = document.getElementById('shopPickBar');
-  bar.innerHTML = RECIPES.map(function(r){
-    return '<button class="chip" data-pick="'+esc(r.id)+'" aria-pressed="'+(shopSelected(r) ? 'true' : 'false')+'">'+esc(r.title)+'</button>';
+  var sorted = RECIPES.slice().sort(function(a, b){ return a.title < b.title ? -1 : 1; });
+  bar.innerHTML = sorted.map(function(r){
+    var sel = shopSelected(r);
+    return '<button class="pick-row" data-pick="'+esc(r.id)+'" aria-pressed="'+(sel ? 'true' : 'false')+'"><span class="pick-name">'+esc(r.title)+'</span><span class="pick-check">'+(sel ? '✓' : '')+'</span></button>';
   }).join('');
   var picks = bar.querySelectorAll('[data-pick]');
   for(var i=0;i<picks.length;i++){
