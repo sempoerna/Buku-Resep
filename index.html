@@ -156,6 +156,25 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
 .card h3 .ic{width:16px;height:16px;vertical-align:-2px}
 #cartFab svg{width:22px;height:22px}
 @media (max-width:1020px) and (min-width:861px){.grid{grid-template-columns:repeat(2,1fr)}}
+.how-h{margin:0}
+.how-toggle{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;padding:0;cursor:pointer;text-align:left;color:var(--ink);font:inherit}
+.how-q{width:34px;height:34px;flex:0 0 34px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:800;font-size:1.05rem}
+.how-title{font-family:"DM Serif Display",serif;font-size:1.6rem;font-weight:400;line-height:1.15}
+.how-chev{margin-left:auto;transition:transform .25s}
+.how-toggle[aria-expanded="true"] .how-chev{transform:rotate(180deg)}
+.how-body{margin-top:14px}
+@media (max-width:640px){
+  .grid{gap:14px}
+  .card-body{padding:14px;gap:8px}
+  .card h3{font-size:1.28rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .card-tags{gap:5px}
+  .meta{flex-wrap:nowrap;gap:10px;font-size:.82rem}
+  .meta span{white-space:nowrap}
+  .meta span:last-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .how{padding:16px}
+  .how-title{font-size:1.35rem}
+}
 </style>
 </head>
 <body>
@@ -165,7 +184,7 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
     <div class="hero-grid">
       <div>
         <span class="eyebrow"><i></i> Buku Resep Kita • Dari Telegram ke Dapur</span>
-        <h1>Video TikTok masuk, <em>resep rapi</em> keluar.</h1>
+        <h1>Resep Keluarga <em>Bolo</em></h1>
         <p class="lead">Cukup kirim link video masak ke bot Telegram. Resepnya langsung tampil di sini sebagai buku yang enak dibaca saat masak: bahan jelas, takaran jelas, langkahnya besar-besar.</p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="#koleksi">Lihat Koleksi Resep</a>
@@ -184,12 +203,14 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
   </header>
 
   <section class="how" id="cara">
-    <h2>Cara istri menambahkan resep</h2>
+    <h2 class="how-h"><button class="how-toggle" id="howToggle" type="button" aria-expanded="false" aria-controls="howBody"><span class="how-q" aria-hidden="true">?</span><span class="how-title">Cara istri menambahkan resep</span><svg class="ic how-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></button></h2>
+    <div class="how-body" id="howBody" hidden>
     <p class="sub">Tidak perlu buka aplikasi lain, tidak perlu ketik ulang. Cukup Telegram.</p>
     <div class="steps3">
       <article class="step"><div class="step-num">1</div><div><h3>Kirim ke Telegram</h3><p>Buka <code>@MuseBen_bot</code>, kirim link TikTok masaknya, atau pakai perintah <code>/resep &lt;link&gt;</code>. Video yang dikirim langsung juga bisa.</p></div></article>
       <article class="step"><div class="step-num">2</div><div><h3>Bot yang merapikan</h3><p>Audio diunduh &amp; ditranskrip, <b>teks takaran di layar</b> dibaca, dan <b>caption</b> ikut dicek. Kalau suara dan teks layar beda, teks layar yang dipakai untuk takaran.</p></div></article>
       <article class="step"><div class="step-num">3</div><div><h3>Baca di sini</h3><p>Resep muncul di buku ini: bahan bisa dicentang sambil masak, langkah bernomor besar, dan ada link balik ke video aslinya.</p></div></article>
+    </div>
     </div>
   </section>
 
@@ -505,6 +526,15 @@ function syncFromHash(){
   else if(!detailView.hidden || !document.getElementById('shopView').hidden){ showList(false); }
 }
 window.addEventListener('popstate', syncFromHash);
+var howToggle = document.getElementById('howToggle');
+if(howToggle){
+  howToggle.addEventListener('click', function(){
+    var howBody = document.getElementById('howBody');
+    var willOpen = howBody.hidden;
+    howBody.hidden = !willOpen;
+    howToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+  });
+}
 window.addEventListener('hashchange', syncFromHash);
 
 /* ---------- Kontrol ---------- */
