@@ -115,6 +115,27 @@ h1 em{color:var(--accent);font-style:italic}
 .steps-list li{display:flex;gap:14px}
 .step-n{flex:0 0 38px;width:38px;height:38px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:800}
 .steps-list p{margin:4px 0 0}
+.cook-btn{width:100%;margin:2px 0 16px}
+.cook-view{position:fixed;inset:0;z-index:90;background:var(--bg);color:var(--ink);overflow-y:auto}
+.cook-inner{max-width:680px;margin:0 auto;padding:20px 18px 48px}
+.cook-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cook-exit{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:10px 18px;font-weight:800;color:var(--ink)}
+.cook-prog{font-size:.95rem;color:var(--muted);font-weight:700}
+.cook-bar{height:8px;background:var(--surface2);border-radius:99px;overflow:hidden;margin:12px 0 4px}
+.cook-bar i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.cook-view h2{font-family:"DM Serif Display",serif;font-weight:400;font-size:2rem;line-height:1.15;margin:14px 0 4px}
+.cook-meta{color:var(--muted);margin:0 0 18px}
+.cook-view h3{margin:22px 0 10px;font-size:1.05rem}
+.cook-ings{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.cook-ings li{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:1.02rem}
+.cook-steps{display:grid;gap:14px}
+.cook-step{background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:18px;cursor:pointer;text-align:left;width:100%;color:var(--ink)}
+.cook-step .n{font-size:.8rem;font-weight:800;letter-spacing:.08em;color:var(--accent);text-transform:uppercase}
+.cook-step p{font-size:1.35rem;line-height:1.5;margin:8px 0 0}
+.cook-step.done{border-color:var(--green);background:var(--green-soft)}
+.cook-step.done p{color:var(--green);text-decoration:line-through}
+.cook-step.done .n{color:var(--green)}
+.cook-note{margin-top:22px;font-size:.9rem;color:var(--muted);border-top:1px solid var(--line);padding-top:14px}
 .tip{background:var(--green-soft);border-radius:14px;padding:14px 16px;margin-top:18px;color:var(--ink);font-size:.94rem}
 .detail-actions{display:flex;flex-wrap:wrap;gap:10px;padding:0 28px 24px}
 footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px solid var(--line);margin-top:10px}
@@ -265,6 +286,7 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
         </div>
         <div class="col">
           <h3>Langkah Memasak</h3>
+          <button class="btn btn-primary cook-btn" id="cookBtn" type="button"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Mode Masak</button>
           <ol class="steps-list" id="stepList"></ol>
         </div>
       </div>
@@ -274,6 +296,23 @@ footer{padding:28px 0 44px;color:var(--muted);font-size:.92rem;border-top:1px so
     </section>
   </main>
  </div><!-- /detailView -->
+
+ <div id="cookView" class="cook-view" hidden>
+  <div class="cook-inner">
+    <div class="cook-top">
+      <button class="cook-exit" id="cookExit" type="button">← Selesai</button>
+      <span class="cook-prog" id="cookProg">0 dari 0 selesai</span>
+    </div>
+    <div class="cook-bar" aria-hidden="true"><i id="cookBarFill"></i></div>
+    <h2 id="cookTitle"></h2>
+    <p class="cook-meta" id="cookMeta"></p>
+    <h3>Bahan</h3>
+    <ul class="cook-ings" id="cookIngs"></ul>
+    <h3>Langkah</h3>
+    <div class="cook-steps" id="cookSteps"></div>
+    <p class="cook-note">Ketuk langkah yang sudah selesai buat menandainya. Layar diusahakan tetap menyala selama Mode Masak dibuka.</p>
+  </div>
+ </div><!-- /cookView -->
 
  <div id="shopView" class="view-detail" hidden>
   <div class="detail-topbar">
@@ -559,6 +598,56 @@ document.getElementById('copyBtn').addEventListener('click', function(){
 });
 document.getElementById('closeDetail').addEventListener('click', closeDetail);
 document.getElementById('backBtn').addEventListener('click', closeDetail);
+
+/* ---------- Mode Masak ---------- */
+var cookDone = {}, cookWake = null;
+function renderCook(r){
+  document.getElementById('cookTitle').textContent = r.title;
+  document.getElementById('cookMeta').textContent = r.time + ' · ' + r.servings + ' · ' + r.creator;
+  document.getElementById('cookIngs').innerHTML = r.ingredients.map(function(t){
+    return '<li>' + esc(fracFmt(t)) + '</li>';
+  }).join('');
+  document.getElementById('cookSteps').innerHTML = r.steps.map(function(s, i){
+    return '<button type="button" class="cook-step' + (cookDone[i] ? ' done' : '') + '" data-i="' + i + '"><span class="n">Langkah ' + (i + 1) + ' dari ' + r.steps.length + (cookDone[i] ? ' · Selesai ✓' : '') + '</span><p>' + esc(fracFmt(s)) + '</p></button>';
+  }).join('');
+  var n = Object.keys(cookDone).length;
+  document.getElementById('cookProg').textContent = n + ' dari ' + r.steps.length + ' selesai';
+  document.getElementById('cookBarFill').style.width = (r.steps.length ? (n / r.steps.length * 100) : 0) + '%';
+}
+function cookWakeRequest(){
+  if(navigator.wakeLock && navigator.wakeLock.request){
+    navigator.wakeLock.request('screen').then(function(w){ cookWake = w; }).catch(function(){});
+  }
+}
+function openCook(){
+  var r = findRecipe(currentId);
+  if(!r) return;
+  cookDone = {};
+  renderCook(r);
+  var cv = document.getElementById('cookView');
+  cv.hidden = false;
+  cv.scrollTop = 0;
+  document.body.style.overflow = 'hidden';
+  cookWakeRequest();
+}
+function closeCook(){
+  document.getElementById('cookView').hidden = true;
+  document.body.style.overflow = '';
+  if(cookWake){ try{ cookWake.release(); }catch(e){} cookWake = null; }
+}
+document.getElementById('cookBtn').addEventListener('click', openCook);
+document.getElementById('cookExit').addEventListener('click', closeCook);
+document.getElementById('cookSteps').addEventListener('click', function(e){
+  var el = e.target.closest ? e.target.closest('.cook-step') : null;
+  if(!el) return;
+  var i = el.getAttribute('data-i');
+  if(cookDone[i]){ delete cookDone[i]; } else { cookDone[i] = true; }
+  var r = findRecipe(currentId);
+  if(r) renderCook(r);
+});
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'visible' && !document.getElementById('cookView').hidden){ cookWakeRequest(); }
+});
 
 /* ---------- Daftar Belanja ---------- */
 var shopView = document.getElementById('shopView');
